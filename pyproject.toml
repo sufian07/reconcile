@@ -3,7 +3,6 @@ name = "reconcile"
 version = "0.1.0"
 description = "Compares two records of the same money and explains every difference"
 readme = "README.md"
-license = "MIT"
 requires-python = ">=3.12"
 dependencies = []
 
@@ -24,15 +23,19 @@ build-backend = "hatchling.build"
 
 [tool.mypy]
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "script"]
+mypy_path = ["src", "script"]
+explicit_package_bases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["script"]
 addopts = "-q --strict-markers"
 xfail_strict = true
 
 [tool.ruff]
 line-length = 110
+src = ["src", "script"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RUF", "PT", "DTZ"]
