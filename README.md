@@ -1,1 +1,91 @@
 # Reconcile
+
+[![CI](https://github.com/sufian07/reconcile/actions/workflows/ci.yml/badge.svg)](https://github.com/sufian07/reconcile/actions/workflows/ci.yml)
+
+Compares two records of the same money, such as your orders and your payment provider's export, and explains every difference.
+
+A total that is off by 108.50 tells you nothing about why. Reconcile says which rows cause it, and what kind of problem each one is:
+
+```console
+$ uv run reconcile examples/ours.csv examples/theirs.csv
+```
+
+```text
+2 matched, 1 probable, 1 timing, 1 amount, 1 duplicate, 2 missing
+
+USD: ours 432.25, theirs 323.75, difference 108.50
+  15.00 from rows only one side has
+  75.50 from duplicates
+  18.00 from amounts that differ
+
+Only on one side
+  order-105 (pay_D4): 30.00 USD is only in ours, 2026-03-02 13:05
+  txn_6 (pay_G7): 15.00 USD is only in theirs, 2026-03-02 18:30
+
+Duplicates
+  order-104 (pay_C3): 75.50 USD is an extra copy in ours, 2026-03-02 11:40
+
+Different amounts
+  order-102 and txn_2 (pay_B2): 120.00 USD in ours, 102.00 USD in theirs
+
+Too far apart in time
+  order-107 and txn_5 (pay_F6): 64.00 USD, 2026-03-02 16:45 in ours, 2026-03-05 08:00 in theirs
+
+Probably the same, but without a shared key
+  order-106 and txn_4: 18.25 USD, 2026-03-02 15:20 in ours, 2026-03-02 15:20 in theirs
+```
+
+## Use it
+
+You need [uv](https://docs.astral.sh/uv/). Reconcile itself has no dependencies beyond Python 3.12.
+
+```sh
+git clone https://github.com/sufian07/reconcile && cd reconcile
+uv run reconcile examples/ours.csv examples/theirs.csv
+```
+
+Both files need the columns `id`, `amount`, `currency` and `at`, in any order. A `key` column holds the name both sides know a payment by, such as a payment ID. Other columns are ignored.
+
+| Option | Meaning |
+|---|---|
+| `--window 6h` | How far apart two times may be and still agree (default `1d`) |
+| `--limit 50` | How many findings to list of each kind (default 20) |
+| `--json` | The whole report as JSON, for another program |
+
+It exits with 0 if the files agree, 1 if they differ and 2 if a file cannot be used, so a scheduled job can act on the result.
+
+## What it finds
+
+| Kind | Meaning |
+|---|---|
+| `missing` | Only one side has it |
+| `duplicate` | An extra copy of a key that is already accounted for |
+| `amount` | Same key, different amount |
+| `currency` | Same key, different currency |
+| `timing` | Same key and amount, but further apart than the window |
+| `probable` | No shared key, but the same amount and currency within the window |
+| `matched` | Everything agrees |
+
+## Decisions
+
+- **A guess is never reported as a fact.** Rows with a shared key are compared first. Only what is left is paired by amount and time, and that is called probable. A report with probable matches does not count as agreement.
+- **A duplicate is never explained away.** An extra copy could often be paired with some unrelated row of the same amount. That would hide a double charge, so duplicates stay out of the guessing.
+- **Every cent is accounted for.** Each row ends up in exactly one finding, so the parts always add up to the whole difference, in each currency.
+- **Pairing finds as many matches as possible.** Always taking the two closest rows can leave others stranded. Walking both sides in time order does not.
+- **Amounts are whole cents, never floats.** An amount like `12.345` USD or `1.234,56` is refused with its line number, not rounded or guessed.
+
+## How it is tested
+
+The rules in the previous section are written as properties, which [Hypothesis](https://hypothesis.readthedocs.io/) tries to break with random data on every run. For example: no row is lost or counted twice, the parts add up to the difference, the order of the rows never matters, and swapping the two files gives the mirrored report. The number of probable matches is checked against a second, slower algorithm.
+
+CI also builds the package, generates a million payments with 1,000 planted faults, and requires exactly those faults to be found.
+
+## Speed
+
+Comparing two files of a million payments each took 19 seconds on a laptop (Intel Core i5-1335U, Windows, Python 3.12), including reading both files and writing the report. `script/generate.py` makes the files, so you can measure it yourself.
+
+## Limits
+
+- Both files are read into memory.
+- One payment that the other side split into several rows is not recognised as such. It shows up as a different amount and duplicates, or as missing rows.
+- Times without a zone are taken as UTC.

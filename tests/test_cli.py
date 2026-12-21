@@ -77,9 +77,7 @@ def test_an_id_used_twice_exits_with_2(tmp_path: Path, capsys: pytest.CaptureFix
     assert "ours: the ID o1 is used twice" in capsys.readouterr().err
 
 
-def test_a_long_list_says_how_much_it_leaves_out(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_a_long_list_says_how_much_it_leaves_out(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     ours, theirs = tmp_path / "ours.csv", tmp_path / "theirs.csv"
     ours.write_text(HEADER + "".join(f"o{n},k{n},1,USD,2026-01-01\n" for n in range(5)))
     theirs.write_text(HEADER)
