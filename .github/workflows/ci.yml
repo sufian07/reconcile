@@ -70,3 +70,38 @@ jobs:
           curl -sf localhost:8000/style.css > /dev/null
           curl -sf -F ours=@examples/ours.csv -F theirs=@examples/theirs.csv localhost:8000/api/report \
             | jq -e '.totals.USD.difference == "108.50"'
+
+  image:
+    name: Docker image on a small server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag reconcile:ci .
+      - name: Start it with the memory of a free Render service, and nowhere to write but /tmp
+        run: |
+          docker run -d --name app --memory 512m --memory-swap 512m --read-only --tmpfs /tmp \
+            -e PORT=10000 -p 8000:10000 reconcile:ci
+          curl -sf --retry 30 --retry-all-errors --retry-delay 1 localhost:8000/healthz
+          test "$(docker exec app id -un)" = app
+          curl -sf localhost:8000/example | grep -q order-104
+      - name: Three of the largest uploads at once
+        run: |
+          python3 script/worst_case.py http://localhost:8000 5 3
+          docker exec app cat /sys/fs/cgroup/memory.peak | awk '{print "peak memory:", int($1 / 1e6), "MB"}'
+          test "$(docker inspect -f '{{.RestartCount}} {{.State.OOMKilled}} {{.State.Running}}' app)" = "0 false true"
+      - name: Stops within a few seconds when asked
+        run: |
+          time docker stop --time 20 app
+          test "$(docker inspect -f '{{.State.ExitCode}}' app)" = 0
+      - name: One large upload with a tenth of a processor
+        run: |
+          docker update --cpus 0.1 app > /dev/null
+          docker start app
+          curl -sf --retry 60 --retry-all-errors --retry-delay 2 localhost:8000/healthz
+          python3 script/worst_case.py http://localhost:8000 2
+      - name: Container logs
+        if: failure()
+        run: docker logs app 2>&1 | tail -n 60

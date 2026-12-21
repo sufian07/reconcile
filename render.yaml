@@ -1,0 +1,10 @@
+# Render blueprint for the demo: one free web service that keeps no data and needs no secrets.
+services:
+  - type: web
+    name: reconcile
+    runtime: docker
+    plan: free
+    branch: main
+    # Deploy only after the CI checks on main have passed.
+    autoDeployTrigger: checksPass
+    healthCheckPath: /healthz
