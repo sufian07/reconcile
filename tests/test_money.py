@@ -52,3 +52,9 @@ def test_format() -> None:
     assert format_amount(-123456, "USD") == "-1,234.56"
     assert format_amount(500, "JPY") == "500"
     assert format_amount(5, "KWD") == "0.005"
+
+
+def test_very_large_amounts_are_refused() -> None:
+    assert parse_amount("9" * 15, "USD") == int("9" * 15 + "00")
+    with pytest.raises(ValueError, match="amount"):
+        parse_amount("9" * 16, "USD")

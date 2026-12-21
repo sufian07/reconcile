@@ -65,3 +65,13 @@ def test_a_row_with_too_few_or_too_many_values() -> None:
 
     assert "line 2: 4 values for 5 columns" in str(caught.value)
     assert "line 3: 6 values for 5 columns" in str(caught.value)
+
+
+def test_numbers_and_dates_too_extreme_to_handle_are_refused() -> None:
+    with pytest.raises(CsvError) as caught:
+        read(HEADER + f"o1,,{'9' * 5000},USD,2026-01-01\no2,,1,USD,0001-01-01T00:00:00+14:00\n")
+
+    message = str(caught.value)
+    assert "line 2: amount" in message
+    assert "line 3: time" in message
+    assert len(message) < 500  # the bad value is not repeated in full
