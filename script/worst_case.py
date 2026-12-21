@@ -54,9 +54,8 @@ def upload(half: int) -> bytes:
     for name in ("ours", "theirs"):
         rows = "id,amount,currency,at\n" + "".join(f"{n},{n % 9},USD,2026-01-01\n" for n in range(half // 20))
         rows = rows[: rows.rindex("\n", 0, half) + 1]
-        parts.append(
-            f'--{BOUNDARY}\r\nContent-Disposition: form-data; name="{name}"; filename="{name}.csv"\r\n\r\n{rows}\r\n'
-        )
+        header = f'Content-Disposition: form-data; name="{name}"; filename="{name}.csv"'
+        parts.append(f"--{BOUNDARY}\r\n{header}\r\n\r\n{rows}\r\n")
     return ("".join(parts) + f"--{BOUNDARY}--\r\n").encode()
 
 
