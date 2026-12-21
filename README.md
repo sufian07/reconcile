@@ -4,6 +4,8 @@
 
 Compares two records of the same money, such as your orders and your payment provider's export, and explains every difference.
 
+**Try it:** [reconcile-gh7r.onrender.com/example](https://reconcile-gh7r.onrender.com/example) (free plan: the first visit after a quiet spell takes about a minute). It is a demo, so do not upload real customer data.
+
 A total that is off by 108.50 tells you nothing about why. Reconcile says which rows cause it, and what kind of problem each one is:
 
 ```console
@@ -67,6 +69,10 @@ curl -F ours=@examples/ours.csv -F theirs=@examples/theirs.csv -F window=6h loca
 ```
 
 Uploaded files are compared and then discarded. Together they may be up to 5 MB, and one comparison runs at a time, so that it fits a server with 512 MB of memory. The command has no such limit.
+
+## Deployment
+
+`render.yaml` deploys the Docker image as a free web service on Render, after CI passes on `main`. CI first runs that image with 512 MB of memory and sends it three of the largest uploads at once, then one with a tenth of a processor.
 
 ## What it finds
 
