@@ -25,7 +25,11 @@ def run(ours: list[Record], theirs: list[Record]) -> list[tuple[Kind, str | None
     """Findings as (kind, our id, their id), which is easy to compare."""
 
     def ids(finding: Finding) -> tuple[Kind, str | None, str | None]:
-        return finding.kind, finding.ours and finding.ours.id, finding.theirs and finding.theirs.id
+        return (
+            finding.kind,
+            finding.ours.id if finding.ours else None,
+            finding.theirs.id if finding.theirs else None,
+        )
 
     return [ids(finding) for finding in reconcile(ours, theirs, window=DAY).findings]
 

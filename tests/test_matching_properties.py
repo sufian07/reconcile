@@ -41,7 +41,11 @@ both_sides = {"ours": side("o"), "theirs": side("t"), "window": windows}
 
 def pairs(report: Report) -> Counter[tuple[Kind, str | None, str | None]]:
     def ids(finding: Finding) -> tuple[Kind, str | None, str | None]:
-        return finding.kind, finding.ours and finding.ours.id, finding.theirs and finding.theirs.id
+        return (
+            finding.kind,
+            finding.ours.id if finding.ours else None,
+            finding.theirs.id if finding.theirs else None,
+        )
 
     return Counter(map(ids, report.findings))
 
