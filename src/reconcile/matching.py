@@ -129,6 +129,8 @@ def _compare_same_key(ours: list[Record], theirs: list[Record], window: timedelt
     When there are several, the best pairs are taken first, so that an extra copy
     shows up as a duplicate rather than as a wrong amount.
     """
+    if len(ours) == len(theirs) == 1:
+        return [_compare_pair(ours[0], theirs[0], window)]  # nearly always, so worth a shortcut
     if not ours or not theirs:
         alone = [Finding(Kind.MISSING, o, None) for o in ours[:1]]
         alone += [Finding(Kind.MISSING, None, t) for t in theirs[:1]]
@@ -144,6 +146,18 @@ def _compare_same_key(ours: list[Record], theirs: list[Record], window: timedelt
     both = min(len(ours), len(theirs))
     findings += [Finding(Kind.CURRENCY, o, t) for o, t in zip(ours[:both], theirs[:both], strict=True)]
     return findings + _duplicates(ours[both:], theirs[both:])
+
+
+def _compare_pair(ours: Record, theirs: Record, window: timedelta) -> Finding:
+    if ours.currency != theirs.currency:
+        kind = Kind.CURRENCY
+    elif ours.amount != theirs.amount:
+        kind = Kind.AMOUNT
+    elif abs(ours.at - theirs.at) > window:
+        kind = Kind.TIMING
+    else:
+        kind = Kind.MATCHED
+    return Finding(kind, ours, theirs)
 
 
 def _compare_leftovers(ours: list[Record], theirs: list[Record], window: timedelta) -> list[Finding]:

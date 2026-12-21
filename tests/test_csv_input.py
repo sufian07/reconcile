@@ -34,7 +34,8 @@ def test_every_problem_is_reported_with_its_line() -> None:
     with pytest.raises(CsvError) as caught:
         read(
             HEADER
-            + "o1,,5,USD,2026-01-01\n,,5,USD,2026-01-01\no3,,x,USD,2026-01-01\no4,,5,USD,yesterday\no5,,5,US,2026-01-01\n"
+            + "o1,,5,USD,2026-01-01\n,,5,USD,2026-01-01\no3,,x,USD,2026-01-01\n"
+            + "o4,,5,USD,yesterday\no5,,5,US,2026-01-01\n"
         )
 
     message = str(caught.value)
@@ -56,3 +57,11 @@ def test_an_empty_file_is_refused() -> None:
 def test_many_problems_are_cut_short() -> None:
     with pytest.raises(CsvError, match="and 90 more"):
         read(HEADER + "o1,,x,USD,2026-01-01\n" * 100)
+
+
+def test_a_row_with_too_few_or_too_many_values() -> None:
+    with pytest.raises(CsvError) as caught:
+        read(HEADER + "o1,,5,USD\no2,,1,000,USD,2026-01-01\n")
+
+    assert "line 2: 4 values for 5 columns" in str(caught.value)
+    assert "line 3: 6 values for 5 columns" in str(caught.value)

@@ -67,3 +67,25 @@ def test_the_window_can_be_set(files: tuple[str, str], capsys: pytest.CaptureFix
 def test_bad_files_exit_with_2(files: tuple[str, str], capsys: pytest.CaptureFixture[str]) -> None:
     assert main([files[0], "nope.csv"]) == 2
     assert "nope.csv" in capsys.readouterr().err
+
+
+def test_an_id_used_twice_exits_with_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    file = tmp_path / "twice.csv"
+    file.write_text(HEADER + "o1,a,1,USD,2026-01-01\no1,b,2,USD,2026-01-01\n")
+
+    assert main([str(file), str(file)]) == 2
+    assert "ours: the ID o1 is used twice" in capsys.readouterr().err
+
+
+def test_a_long_list_says_how_much_it_leaves_out(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ours, theirs = tmp_path / "ours.csv", tmp_path / "theirs.csv"
+    ours.write_text(HEADER + "".join(f"o{n},k{n},1,USD,2026-01-01\n" for n in range(5)))
+    theirs.write_text(HEADER)
+
+    main([str(ours), str(theirs), "--limit", "2"])
+
+    out = capsys.readouterr().out
+    assert out.count("is only in ours") == 2
+    assert "and 3 more" in out
