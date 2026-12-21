@@ -1,9 +1,12 @@
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import pytest
 from starlette.testclient import TestClient
 
+from reconcile.matching import Report
 from reconcile.web.app import create_app
 
 HEADER = "id,key,amount,currency,at\n"
@@ -77,7 +80,7 @@ def test_the_example_needs_no_upload(client: TestClient) -> None:
     ("ours", "window", "message"),
     [
         (HEADER + "o1,,lots,USD,2026-01-01\n", "1d", "line 2"),
-        ("", "1d", "your file: the file is empty"),
+        ("", "1d", "ours: the file is empty"),
         (b"\xff\xfe\x00", "1d", "not a UTF-8 text file"),
         (HEADER + "o1,,1,USD,2026-01-01\no1,,1,USD,2026-01-01\n", "1d", "used twice"),
         (OURS, "soon", "is not a time"),
@@ -175,3 +178,30 @@ def test_health_and_unknown_pages(client: TestClient) -> None:
     assert client.get("/healthz").json() == {"status": "ok"}
     assert client.get("/nope").status_code == 404
     assert client.get("/example/secrets.csv").status_code == 404
+
+
+def test_one_comparison_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    started, finish = Event(), Event()
+
+    def slow(report: Report) -> dict[str, object]:
+        started.set()
+        assert finish.wait(10)
+        return {}
+
+    monkeypatch.setattr("reconcile.web.app.as_json", slow)
+    with TestClient(create_app(wait_seconds=0.05)) as client, ThreadPoolExecutor() as pool:
+        first = pool.submit(client.post, "/api/report", files=files(OURS, THEIRS))
+        try:
+            assert started.wait(10)
+            second = client.post("/api/report", files=files(OURS, THEIRS))
+        finally:
+            finish.set()
+
+    assert (first.result().status_code, second.status_code) == (200, 503)
+    assert "Try again" in second.json()["error"]
+
+
+def test_a_failed_comparison_makes_room_for_the_next() -> None:
+    with TestClient(create_app(wait_seconds=0.05)) as client:
+        assert client.post("/api/report", files=files("", THEIRS)).status_code == 422
+        assert client.post("/api/report", files=files(OURS, THEIRS)).status_code == 200

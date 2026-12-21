@@ -29,7 +29,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.13"
-      - run: uv sync
+      - run: uv sync --extra web
       - name: Formatting and lint
         run: |
           uv run ruff format --check .
@@ -62,3 +62,11 @@ jobs:
           test "$code" = 1
           diff <(jq -S . planted.json) <(jq -S .counts report.json)
           jq .counts report.json
+      - name: Serve the upload page
+        run: |
+          uvx --from "$(ls "$PWD"/dist/*.whl)[web]" uvicorn --factory reconcile.web.app:create_app --port 8000 &
+          curl -sf --retry 30 --retry-connrefused --retry-delay 1 localhost:8000/healthz
+          curl -sf localhost:8000/example | grep order-104
+          curl -sf localhost:8000/style.css > /dev/null
+          curl -sf -F ours=@examples/ours.csv -F theirs=@examples/theirs.csv localhost:8000/api/report \
+            | jq -e '.totals.USD.difference == "108.50"'

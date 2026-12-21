@@ -37,7 +37,7 @@ Probably the same, but without a shared key
 
 ## Use it
 
-You need [uv](https://docs.astral.sh/uv/). Reconcile itself has no dependencies beyond Python 3.12.
+You need [uv](https://docs.astral.sh/uv/). Reconcile itself has no dependencies beyond Python 3.12; only the upload page needs a few packages.
 
 ```sh
 git clone https://github.com/sufian07/reconcile && cd reconcile
@@ -53,6 +53,20 @@ Both files need the columns `id`, `amount`, `currency` and `at`, in any order. A
 | `--json` | The whole report as JSON, for another program |
 
 It exits with 0 if the files agree, 1 if they differ and 2 if a file cannot be used, so a scheduled job can act on the result.
+
+## Upload page
+
+```sh
+uv run --extra web uvicorn --factory reconcile.web.app:create_app
+```
+
+Then open <http://localhost:8000>. Choose two files and get the same report as a page. `/example` shows one without uploading anything. Programs can send the files to `/api/report` and get JSON:
+
+```sh
+curl -F ours=@examples/ours.csv -F theirs=@examples/theirs.csv -F window=6h localhost:8000/api/report
+```
+
+Uploaded files are compared and then discarded. Together they may be up to 5 MB, and one comparison runs at a time, so that it fits a server with 512 MB of memory. The command has no such limit.
 
 ## What it finds
 
@@ -72,7 +86,7 @@ It exits with 0 if the files agree, 1 if they differ and 2 if a file cannot be u
 - **A duplicate is never explained away.** An extra copy could often be paired with some unrelated row of the same amount. That would hide a double charge, so duplicates stay out of the guessing.
 - **Every cent is accounted for.** Each row ends up in exactly one finding, so the parts always add up to the whole difference, in each currency.
 - **Pairing finds as many matches as possible.** Always taking the two closest rows can leave others stranded. Walking both sides in time order does not.
-- **Amounts are whole cents, never floats.** An amount like `12.345` USD or `1.234,56` is refused with its line number, not rounded or guessed.
+- **Amounts are whole cents, never floats.** An amount like `12.345` USD or `1.234,56` is refused with its line number, not rounded or guessed. So is anything over 15 digits.
 
 ## How it is tested
 

@@ -66,15 +66,16 @@ def _record(row: dict[str, str]) -> Record:
         raise ValueError("id is empty")
     currency = row["currency"].strip().upper()
     if not re.fullmatch("[A-Z]{3}", currency):
-        raise ValueError(f"currency {row['currency']!r} is not a three-letter code")
+        raise ValueError(f"currency {row['currency'][:40]!r} is not a three-letter code")
     try:
         at = datetime.fromisoformat(row["at"].strip())
-    except ValueError:
-        raise ValueError(f"time {row['at']!r} is not like 2026-01-31T14:30:00Z") from None
+        at = at.astimezone(UTC) if at.tzinfo else at.replace(tzinfo=UTC)
+    except (ValueError, OverflowError):
+        raise ValueError(f"time {row['at'][:40]!r} is not like 2026-01-31T14:30:00Z") from None
     return Record(
         id=id,
         amount=parse_amount(row["amount"], currency),
         currency=currency,
-        at=at if at.tzinfo else at.replace(tzinfo=UTC),
+        at=at,
         key=row.get("key", "").strip() or None,
     )

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ "Report · " if report else "" }}Reconcile</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1><a href="/">Reconcile</a></h1>
+  <p>Compares two records of the same money and explains every difference.</p>
+</header>
+<main>
+{% if error %}
+<p class="error" role="alert">{{ error }}</p>
+{% endif %}
+{% if report %}
+<section class="summary {{ 'good' if report.clean else 'bad' }}">
+  {% if report.clean %}
+  <h2>Everything matches</h2>
+  <p>{{ report.matched }} matched.</p>
+  {% else %}
+  <h2>{{ report.unmatched }} to look at</h2>
+  <p>{{ report.matched }} matched.
+  {% if example %}These are the example files: <a href="/example/ours.csv">ours.csv</a> and <a href="/example/theirs.csv">theirs.csv</a>.{% endif %}</p>
+  {% endif %}
+</section>
+{% for total in report.totals %}
+<section class="total">
+  <h2>{{ total.currency }}</h2>
+  <dl>
+    <div><dt>Ours</dt><dd>{{ total.ours }}</dd></div>
+    <div><dt>Theirs</dt><dd>{{ total.theirs }}</dd></div>
+    <div><dt>Difference</dt><dd>{{ total.difference }}</dd></div>
+  </dl>
+  {% if total.reasons %}
+  <ul>
+    {% for amount, reason in total.reasons %}
+    <li><strong>{{ amount }}</strong> from {{ reason }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endfor %}
+{% for section in report.sections %}
+<section>
+  <h2>{{ section.heading }} <span class="count">{{ section.count }}</span></h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="{{ section.heading }}">
+  <table>
+    <thead><tr><th scope="col">Key</th><th scope="col">Ours</th><th scope="col">Theirs</th></tr></thead>
+    <tbody>
+    {% for row in section.rows %}
+    <tr data-finding>
+      <td>{{ row.key }}</td>
+      {% for cell in (row.ours, row.theirs) %}
+      <td>{% if cell %}<strong>{{ cell.amount }}</strong><br>{{ cell.id }}<br><small>{{ cell.at }}</small>{% else %}<span class="absent">not there</span>{% endif %}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if section.more %}<p>and {{ section.more }} more. The JSON report has them all.</p>{% endif %}
+</section>
+{% endfor %}
+{% endif %}
+<section>
+  <h2>{{ "Compare other files" if report else "Compare two files" }}</h2>
+  <form action="/report" method="post" enctype="multipart/form-data">
+    <label>Ours <small>your own records</small><input type="file" name="ours" accept=".csv,text/csv" required></label>
+    <label>Theirs <small>for example, your payment provider's</small><input type="file" name="theirs" accept=".csv,text/csv" required></label>
+    <label>Times may differ by up to
+      <select name="window">
+      {% for value, name in windows.items() %}
+        <option value="{{ value }}"{{ " selected" if value == window else "" }}>{{ name }}</option>
+      {% endfor %}
+      </select>
+    </label>
+    <div class="buttons">
+      <button>Compare</button>
+      <button class="plain" formaction="/api/report">Get JSON</button>
+    </div>
+  </form>
+  <p>Both are CSV files with the columns <code>id</code>, <code>amount</code>, <code>currency</code> and <code>at</code>. A <code>key</code> column holds the name both sides know a payment by. Together they may be up to {{ limit }}, and they are not kept. Times without a zone are taken as UTC.</p>
+  {% if not example %}<p><a href="/example">See an example report</a></p>{% endif %}
+</section>
+</main>
+<footer><a href="https://github.com/sufian07/reconcile">Source</a></footer>
+</body>
+</html>

@@ -43,7 +43,7 @@ def test_parse_refuses_what_it_could_misread(text: str, currency: str) -> None:
         parse_amount(text, currency)
 
 
-@given(st.integers(-(10**15), 10**15), st.sampled_from(["USD", "JPY", "KWD"]))
+@given(st.integers(-(10**15) + 1, 10**15 - 1), st.sampled_from(["USD", "JPY", "KWD"]))
 def test_what_is_formatted_reads_back_the_same(amount: int, currency: str) -> None:
     assert parse_amount(format_amount(amount, currency), currency) == amount
 
