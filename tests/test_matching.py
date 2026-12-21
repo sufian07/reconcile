@@ -170,3 +170,16 @@ def test_bad_input_is_refused() -> None:
         reconcile([], [], window=-DAY)
     with pytest.raises(ValueError, match="time zone"):
         Record(id="o1", amount=1, currency="USD", at=datetime(2026, 1, 1))  # noqa: DTZ001
+
+
+def test_leftovers_are_paired_in_time_order_whatever_their_key() -> None:
+    # Rows without a key are set aside before those with one, so o1 arrives ahead of the earlier o2.
+    ours = [record("o1", after=timedelta(hours=10)), record("o2", key="x")]
+    theirs = [record("t1"), record("t2", after=timedelta(hours=10))]
+
+    report = reconcile(ours, theirs, window=timedelta(hours=1))
+
+    assert [(f.kind, f.ours and f.ours.id, f.theirs and f.theirs.id) for f in report.findings] == [
+        (Kind.PROBABLE, "o2", "t1"),
+        (Kind.PROBABLE, "o1", "t2"),
+    ]
