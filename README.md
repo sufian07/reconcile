@@ -109,7 +109,7 @@ Only on one side
 
 All three are real, and each has a cause:
 
-- **The two Stripe payments** were credited by Ledgerline's first database. When the free database was replaced, those credits went with it, but the money stayed at Stripe.
+- **The two Stripe payments** were made while Ledgerline still used its first database, which credited at least the 25.00 one. When the free database was replaced, the new one started empty, but the money stayed at Stripe.
 - **The 4.00** is a signed test event I sent to the new database to check it worked. Ledgerline credited it, but no customer paid it.
 
 Totals alone would say Ledgerline is short by 51.00. The report says which payments, and that one row on our side should not exist at all.
