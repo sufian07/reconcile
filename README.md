@@ -109,3 +109,7 @@ Comparing two files of a million payments each took 19 seconds on a laptop (Inte
 - Both files are read into memory.
 - One payment that the other side split into several rows is not recognised as such. It shows up as a different amount and duplicates, or as missing rows.
 - Times without a zone are taken as UTC.
+
+## License
+
+[MIT](LICENSE)

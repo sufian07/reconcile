@@ -2,6 +2,8 @@
 name = "reconcile"
 version = "0.1.0"
 description = "Compares two records of the same money and explains every difference"
+license = "MIT"
+license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []
