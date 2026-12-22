@@ -86,6 +86,34 @@ Uploaded files are compared and then discarded. Together they may be up to 5 MB,
 | `probable` | No shared key, but the same amount and currency within the window |
 | `matched` | Everything agrees |
 
+## On real data
+
+I compared [Ledgerline](https://github.com/sufian07/ledgerline), my credits API, with my Stripe test account on 22 December 2026. Ledgerline's export comes from `GET /v1/exports/payments.csv`. `script/stripe_export.py` lists Stripe's paid checkouts in the same columns; it accepts only test keys.
+
+```sh
+STRIPE_SECRET_KEY=sk_test_... uv run python script/stripe_export.py stripe.csv
+uv run reconcile ledgerline.csv stripe.csv
+```
+
+```text
+3 missing
+
+USD: ours 4.00, theirs 55.00, difference -51.00
+  -51.00 from rows only one side has
+
+Only on one side
+  pi_3Up7K4… (cs_test_a0fZ…): 25.00 USD is only in theirs, 2026-12-21 14:12
+  pi_3Up7M7… (cs_test_a0Ns…): 30.00 USD is only in theirs, 2026-12-21 14:14
+  c6dff1ee… (cs_newdb_check): 4.00 USD is only in ours, 2026-12-21 14:32
+```
+
+All three are real, and each has a cause:
+
+- **The two Stripe payments** were credited by Ledgerline's first database. When the free database was replaced, those credits went with it, but the money stayed at Stripe.
+- **The 4.00** is a signed test event I sent to the new database to check it worked. Ledgerline credited it, but no customer paid it.
+
+Totals alone would say Ledgerline is short by 51.00. The report says which payments, and that one row on our side should not exist at all.
+
 ## Decisions
 
 - **A guess is never reported as a fact.** Rows with a shared key are compared first. Only what is left is paired by amount and time, and that is called probable. A report with probable matches does not count as agreement.
