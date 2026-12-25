@@ -1,0 +1,65 @@
+{# One side of a notch. `top` is where that half of the stick starts, `h` how tall it is. #}
+{% macro cut(kind, side, other, top, h) %}
+{% if side.absent %}
+<rect class="absent-cut" x="{{ side.x }}" y="{{ top + 3 }}" width="{{ side.width }}" height="{{ h - 6 }}"/>
+{% elif kind == "probable" %}
+<rect class="guess" x="{{ side.x + 1 }}" y="{{ top + 1 }}" width="{{ side.width - 2 }}" height="{{ h - 2 }}"/>
+{% else %}
+<rect class="{{ 'wrong' if other.absent or kind in ('timing', 'currency') else 'cut' }}" x="{{ side.x }}" y="{{ top }}" width="{{ side.width }}" height="{{ h }}"/>
+{% if kind == "amount" and side.width > other.width %}
+<rect class="wrong" x="{{ side.x + other.width }}" y="{{ top }}" width="{{ side.width - other.width }}" height="{{ h }}"/>
+{% endif %}
+{% if kind == "duplicate" %}
+<rect class="again" x="{{ side.x + side.width / 2 - 1 }}" y="{{ top }}" width="2" height="{{ h }}"/>
+{% endif %}
+{% endif %}
+{% endmacro %}
+
+{% macro both(notch, top, h, gap) %}
+{{ cut(notch.finding.kind, notch.ours, notch.theirs, top, h) }}
+{{ cut(notch.finding.kind, notch.theirs, notch.ours, top + h + gap, h) }}
+{% if notch.finding.kind == "timing" and not notch.ours.absent and not notch.theirs.absent %}
+<path class="slip" d="M{{ notch.ours.x + notch.ours.width / 2 }} {{ top + h / 2 }}L{{ notch.theirs.x + notch.theirs.width / 2 }} {{ top + h * 1.5 + gap }}"/>
+{% endif %}
+{% endmacro %}
+
+{% macro whole(stick, currency, places) %}
+<svg class="stick" width="{{ stick.width }}" height="136" viewBox="0 0 {{ stick.width }} 136" role="group" aria-label="The {{ currency }} payments as notches on a split stick, ours above and theirs below">
+  <defs>
+    <pattern id="grain-{{ currency }}" width="180" height="42" patternUnits="userSpaceOnUse" y="25">
+      <path class="grain" d="M0 11c40-3 60 4 100 1s60-2 80-1M0 22c30 3 70-3 110 0s50 1 70 0M0 33c50-2 80 3 120 0s40 1 60 0"/>
+    </pattern>
+  </defs>
+  <path class="wood" d="M9 25H{{ stick.width - 5 }}l5 6v36H0V34z"/>
+  <path class="wood" d="M16 71H{{ stick.width }}v36l-7 6H22l-6-7z"/>
+  <path fill="url(#grain-{{ currency }})" d="M4 31H{{ stick.width - 2 }}v36H4zM18 71H{{ stick.width - 2 }}v36H18z"/>
+  <path class="bark" d="M9 25H{{ stick.width - 5 }}l4 5H4zM18 108H{{ stick.width - 1 }}l-6 5H22z"/>
+  <text class="side" x="26" y="55">Ours</text>
+  <text class="side" x="26" y="96">Theirs</text>
+  {% for notch in stick.notches %}
+  {% set place = places.get(notch.finding | id) %}
+  {% if place %}<a href="#{{ place }}" aria-label="{{ notch.about }}">{% else %}<g>{% endif %}
+
+    <title>{{ notch.about }}</title>
+    <rect class="hit" x="{{ notch.middle - 31 }}" y="2" width="62" height="132" rx="6"/>
+    {{ both(notch, 25, 42, 4) }}
+    {% if notch.finding.kind == "probable" %}<text class="ask" x="{{ notch.middle }}" y="75">?</text>{% endif %}
+
+    <text class="amount" x="{{ notch.middle }}" y="17">{{ notch.ours.amount }}</text>
+    <text class="amount" x="{{ notch.middle }}" y="129">{{ notch.theirs.amount }}</text>
+  {% if place %}</a>{% else %}</g>{% endif %}
+
+  {% endfor %}
+</svg>
+{% endmacro %}
+
+{# One notch, with the stick upright so that each half is next to its own column. #}
+{% macro piece(notch) %}
+<svg class="piece" width="66" height="64" viewBox="0 0 66 64" aria-hidden="true">
+  <g transform="translate(0 64) rotate(-90)">
+    <path class="wood" d="M0 0h64v31H0zM0 35h64v31H0z"/>
+    {{ both(notch, 0, 31, 4) }}
+  </g>
+  {% if notch.finding.kind == "probable" %}<text class="ask" x="33" y="39">?</text>{% endif %}
+</svg>
+{% endmacro %}

@@ -58,7 +58,7 @@ def create_app(max_bytes: int = 5 * MEGABYTE, wait_seconds: float = 10) -> FastA
 
     @app.get("/", response_class=HTMLResponse)
     def form() -> HTMLResponse:
-        return HTMLResponse(render(max_bytes))
+        return HTMLResponse(render(max_bytes, report=compare_examples(), front=True))
 
     @app.post("/report", response_class=HTMLResponse)
     def report_page(ours: Upload, theirs: Upload, window: Window = "1d") -> HTMLResponse:
@@ -75,9 +75,7 @@ def create_app(max_bytes: int = 5 * MEGABYTE, wait_seconds: float = 10) -> FastA
 
     @app.get("/example", response_class=HTMLResponse)
     def example() -> HTMLResponse:
-        with open(EXAMPLES / "ours.csv", "rb") as ours, open(EXAMPLES / "theirs.csv", "rb") as theirs:
-            report = compare_files(ours, theirs, timedelta(days=1))
-        return HTMLResponse(render(max_bytes, report=report, example=True))
+        return HTMLResponse(render(max_bytes, report=compare_examples(), example=True))
 
     @app.get("/example/ours.csv")
     def example_ours() -> FileResponse:
@@ -90,6 +88,14 @@ def create_app(max_bytes: int = 5 * MEGABYTE, wait_seconds: float = 10) -> FastA
     @app.get("/style.css")
     def style() -> FileResponse:
         return FileResponse(HERE / "style.css", media_type="text/css")
+
+    @app.get("/grenze.woff2")
+    def font() -> FileResponse:
+        return FileResponse(HERE / "grenze.woff2", media_type="font/woff2")
+
+    @app.get("/icon.svg")
+    def icon() -> FileResponse:
+        return FileResponse(HERE / "icon.svg", media_type="image/svg+xml")
 
     @app.get("/healthz")
     def health() -> dict[str, str]:
@@ -113,6 +119,11 @@ def create_app(max_bytes: int = 5 * MEGABYTE, wait_seconds: float = 10) -> FastA
         return problem(request, error.status_code, str(error.detail))
 
     return app
+
+
+def compare_examples() -> Report:
+    with open(EXAMPLES / "ours.csv", "rb") as ours, open(EXAMPLES / "theirs.csv", "rb") as theirs:
+        return compare_files(ours, theirs, timedelta(days=1))
 
 
 def compare_files(ours: BinaryIO, theirs: BinaryIO, window: timedelta) -> Report:

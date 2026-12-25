@@ -67,7 +67,7 @@ jobs:
           uvx --from "$(ls "$PWD"/dist/*.whl)[web]" uvicorn --factory reconcile.web.app:create_app --port 8000 &
           curl -sf --retry 30 --retry-connrefused --retry-delay 1 localhost:8000/healthz
           curl -sf localhost:8000/example | grep order-104
-          curl -sf localhost:8000/style.css > /dev/null
+          for file in style.css grenze.woff2 icon.svg; do curl -sf "localhost:8000/$file" > /dev/null; done
           curl -sf -F ours=@examples/ours.csv -F theirs=@examples/theirs.csv localhost:8000/api/report \
             | jq -e '.totals.USD.difference == "108.50"'
 

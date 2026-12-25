@@ -6,6 +6,8 @@ Compares two records of the same money, such as your orders and your payment pro
 
 **Try it:** [reconcile-gh7r.onrender.com/example](https://reconcile-gh7r.onrender.com/example) (free plan: the first visit after a quiet spell takes about a minute). It is a demo, so do not upload real customer data.
 
+[![A split stick with notches for each payment, ours above and theirs below. Red marks where the two halves disagree.](docs/example.jpg)](https://reconcile-gh7r.onrender.com/example)
+
 A total that is off by 108.50 tells you nothing about why. Reconcile says which rows cause it, and what kind of problem each one is:
 
 ```console
@@ -62,7 +64,13 @@ It exits with 0 if the files agree, 1 if they differ and 2 if a file cannot be u
 uv run --extra web uvicorn --factory reconcile.web.app:create_app
 ```
 
-Then open <http://localhost:8000>. Choose two files and get the same report as a page. `/example` shows one without uploading anything. Programs can send the files to `/api/report` and get JSON:
+Then open <http://localhost:8000>. Choose two files and get the same report as a page. `/example` shows one without uploading anything.
+
+The report draws the payments as a split tally stick. Debts were once recorded that way: notches cut across a stick, wider for larger sums, then the stick split so that each side kept half. To settle, they held the halves together. Here a notch on one half only is a missing row, one that is too wide is a wrong amount, and each red notch links to its row below. The page works without JavaScript.
+
+![Two findings: a payment that is 18.00 larger in ours, and one recorded 2 days 15 hours apart.](docs/findings.jpg)
+
+Programs can send the files to `/api/report` and get JSON:
 
 ```sh
 curl -F ours=@examples/ours.csv -F theirs=@examples/theirs.csv -F window=6h localhost:8000/api/report
@@ -140,4 +148,4 @@ Comparing two files of a million payments each took 19 seconds on a laptop (Inte
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The headings use [Grenze](https://github.com/Omnibus-Type/Grenze), under the [SIL Open Font License](src/reconcile/web/grenze-OFL.txt).

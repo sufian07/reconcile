@@ -1,91 +1,128 @@
+{% import "tally.html" as tally %}
+{% macro cell(record, nothing) %}
+{% if record %}
+<td><strong>{{ record.amount }}</strong> <span class="id">{{ record.id }}</span> <small>{{ record.key or "no key" }}</small> <small>{{ record.at }}</small></td>
+{% else %}
+<td class="absent">{{ nothing }}</td>
+{% endif %}
+{% endmacro %}
+{% set reading = report and not front %}
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ "Report · " if report else "" }}Reconcile</title>
+<meta name="description" content="Compares two records of the same money and explains every difference.">
+<title>{{ "Report · " if reading else "" }}Reconcile</title>
+<link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header>
-  <h1><a href="/">Reconcile</a></h1>
-  <p>Compares two records of the same money and explains every difference.</p>
+  <a class="name" href="/">Reconcile</a>
+  <nav>
+    {% if not example %}<a href="/example">Example report</a>{% endif %}
+
+    <a href="https://github.com/sufian07/reconcile">Source</a>
+  </nav>
 </header>
 <main>
 {% if error %}
 <p class="error" role="alert">{{ error }}</p>
 {% endif %}
-{% if report %}
-<section class="summary {{ 'good' if report.clean else 'bad' }}">
+{% if front %}
+<section class="intro">
+  <h1>Two records of the same money should fit together.</h1>
+  <p>Give Reconcile your own payments and your provider's. It pairs them up and explains every difference, down to the cent.</p>
+</section>
+{% elif report %}
+<section class="intro">
   {% if report.clean %}
-  <h2>Everything matches</h2>
+  <h1>Everything matches</h1>
   <p>{{ report.matched }} matched.</p>
   {% else %}
-  <h2>{{ report.unmatched }} to look at</h2>
+  <h1>{{ report.unmatched }} to look at</h1>
   <p>{{ report.matched }} matched.
   {% if example %}These are the example files: <a href="/example/ours.csv">ours.csv</a> and <a href="/example/theirs.csv">theirs.csv</a>.{% endif %}</p>
   {% endif %}
 </section>
+{% endif %}
+{% if report %}
 {% for total in report.totals %}
-<section class="total">
-  <h2>{{ total.currency }}</h2>
-  <dl>
-    <div><dt>Ours</dt><dd>{{ total.ours }}</dd></div>
-    <div><dt>Theirs</dt><dd>{{ total.theirs }}</dd></div>
-    <div><dt>Difference</dt><dd>{{ total.difference }}</dd></div>
-  </dl>
-  {% if total.reasons %}
-  <ul>
-    {% for amount, reason in total.reasons %}
-    <li><strong>{{ amount }}</strong> from {{ reason }}</li>
-    {% endfor %}
-  </ul>
+<section class="total" aria-label="{{ total.currency }}">
+  {% if total.stick %}
+  <div class="cloth"><div class="scroll" tabindex="0" role="region" aria-label="{{ total.currency }} tally stick">
+    {{ tally.whole(total.stick, total.currency, {} if front else report.places) }}
+  </div></div>
+  {% if total.stick.notches | length < total.stick.total %}
+  <p class="caption">The stick has room for {{ total.stick.notches | length }} of {{ "{:,}".format(total.stick.total) }} payments. Ones that match are left out first.</p>
+  {% endif %}
+  {% endif %}
+  {% if front %}
+  <p class="caption">This is how debts were once recorded: notches cut across a stick, wider for larger sums, then the stick split so that each side kept half. Here are seven payments of ours against six of theirs. <span class="key">Red</span> is where the halves disagree. <a href="/example">Read what it found</a></p>
+  {% else %}
+  <div class="sums">
+    <dl>
+      <div><dt>Ours</dt><dd>{{ total.ours }}</dd></div>
+      <div><dt>Theirs</dt><dd>{{ total.theirs }}</dd></div>
+      <div class="difference"><dt>Difference in {{ total.currency }}</dt><dd>{{ total.difference }}</dd></div>
+    </dl>
+    {% if total.reasons %}
+    <ul>
+      {% for amount, reason in total.reasons %}
+      <li><strong>{{ amount }}</strong> <span>from {{ reason }}</span></li>
+      {% endfor %}
+      <li class="sum"><strong>{{ total.difference }}</strong> <span>in all, so nothing is left unexplained</span></li>
+    </ul>
+    {% endif %}
+  </div>
   {% endif %}
 </section>
 {% endfor %}
+{% endif %}
+{% if reading %}
 {% for section in report.sections %}
-<section>
+<section class="findings">
   <h2>{{ section.heading }} <span class="count">{{ section.count }}</span></h2>
-  <div class="scroll" tabindex="0" role="region" aria-label="{{ section.heading }}">
+  <p>{{ section.meaning }}</p>
   <table>
-    <thead><tr><th scope="col">Key</th><th scope="col">Ours</th><th scope="col">Theirs</th></tr></thead>
+    <thead><tr><th scope="col">Ours</th><th scope="col"><span class="unseen">How they compare</span></th><th scope="col">Theirs</th></tr></thead>
     <tbody>
     {% for row in section.rows %}
     <tr data-finding>
-      <td>{{ row.key }}</td>
-      {% for cell in (row.ours, row.theirs) %}
-      <td>{% if cell %}<strong>{{ cell.amount }}</strong><br>{{ cell.id }}<br><small>{{ cell.at }}</small>{% else %}<span class="absent">not there</span>{% endif %}</td>
-      {% endfor %}
+      {{ cell(row.ours, section.nothing) }}
+      <td class="mark" id="{{ row.place }}">{{ tally.piece(row.notch) }}{% if row.note %}<span>{{ row.note }}</span>{% endif %}</td>
+      {{ cell(row.theirs, section.nothing) }}
     </tr>
     {% endfor %}
     </tbody>
   </table>
-  </div>
   {% if section.more %}<p>and {{ section.more }} more. The JSON report has them all.</p>{% endif %}
 </section>
 {% endfor %}
 {% endif %}
-<section>
-  <h2>{{ "Compare other files" if report else "Compare two files" }}</h2>
+<section class="compare">
+  <h2>{{ "Compare other files" if reading else "Compare your files" }}</h2>
   <form action="/report" method="post" enctype="multipart/form-data">
-    <label>Ours <small>your own records</small><input type="file" name="ours" accept=".csv,text/csv" required></label>
-    <label>Theirs <small>for example, your payment provider's</small><input type="file" name="theirs" accept=".csv,text/csv" required></label>
-    <label>Times may differ by up to
-      <select name="window">
-      {% for value, name in windows.items() %}
-        <option value="{{ value }}"{{ " selected" if value == window else "" }}>{{ name }}</option>
-      {% endfor %}
-      </select>
-    </label>
+    <div class="halves">
+      <label class="half"><strong>Ours</strong> <span>your own records</span><input type="file" name="ours" accept=".csv,text/csv" required></label>
+      <label class="half"><strong>Theirs</strong> <span>such as your payment provider's</span><input type="file" name="theirs" accept=".csv,text/csv" required></label>
+    </div>
     <div class="buttons">
+      <label class="window">Times may differ by up to
+        <select name="window">
+        {% for value, name in windows.items() %}
+          <option value="{{ value }}"{{ " selected" if value == window else "" }}>{{ name }}</option>
+        {% endfor %}
+        </select>
+      </label>
       <button>Compare</button>
       <button class="plain" formaction="/api/report">Get JSON</button>
     </div>
   </form>
-  <p>Both are CSV files with the columns <code>id</code>, <code>amount</code>, <code>currency</code> and <code>at</code>. A <code>key</code> column holds the name both sides know a payment by. Together they may be up to {{ limit }}, and they are not kept. Times without a zone are taken as UTC.</p>
-  {% if not example %}<p><a href="/example">See an example report</a></p>{% endif %}
+  <p>Both are CSV files with the columns <code>id</code>, <code>amount</code>, <code>currency</code> and <code>at</code>. A <code>key</code> column holds the name both sides know a payment by. Times without a zone are taken as UTC.</p>
+  <p>Together they may be up to {{ limit }}. They are compared and then discarded, but this is a public demo, so do not upload real customer data.</p>
 </section>
 </main>
-<footer><a href="https://github.com/sufian07/reconcile">Source</a></footer>
 </body>
 </html>

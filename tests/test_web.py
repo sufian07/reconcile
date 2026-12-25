@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -65,6 +66,38 @@ def test_the_window_is_used(client: TestClient) -> None:
         return int(report["counts"]["timing"])
 
     assert (timing("6h"), timing("1h")) == (0, 1)
+
+
+def test_the_front_page_shows_a_stick_but_no_report(client: TestClient) -> None:
+    page = client.get("/").text
+
+    assert page.count('class="stick"') == 1
+    assert "data-finding" not in page
+    assert 'href="#' not in page
+
+
+def test_every_notch_leads_to_its_finding(client: TestClient) -> None:
+    page = client.get("/example").text
+
+    places = re.findall('<a href="#([^"]+)"', page)
+    assert len(places) == 6
+    for place in places:
+        assert page.count(f'id="{place}"') == 1
+
+
+def test_the_page_says_how_far_two_sides_differ(client: TestClient) -> None:
+    page = client.get("/example").text
+
+    assert "18.00 more in ours" in page
+    assert "2 days 15 h apart" in page
+
+
+def test_the_page_can_load_all_it_uses(client: TestClient) -> None:
+    for path, kind in (("/style.css", "text/css"), ("/grenze.woff2", "font/"), ("/icon.svg", "image/svg")):
+        assert client.get(path).headers["content-type"].startswith(kind)
+    page = client.get("/example").text
+    assert "style=" not in page  # the security headers would block these
+    assert "<script" not in page
 
 
 def test_the_example_needs_no_upload(client: TestClient) -> None:
